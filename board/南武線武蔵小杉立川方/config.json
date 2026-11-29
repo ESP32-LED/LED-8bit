@@ -36,6 +36,8 @@
   "green": "#00ff00",
   "first": "#ffa500",
   "line": "#ffffff",
+  "trainName": "#ffffff",
+  "spare": "#ffa500",
   "approach": "#ff3030",
   "scroll": "#ffa500",
   "ended": "#ffa500"
@@ -61,11 +63,44 @@
   "jaSec": 12,
   "enSec": 6
  },
- "lineName": {
-  "enabled": true,
-  "first": "type",
-  "jaSec": 6,
-  "enSec": 3
+ "overlays": {
+  "sequence": [
+   "base",
+   "line",
+   "trainName",
+   "info",
+   "spare"
+  ],
+  "items": {
+   "line": {
+    "enabled": true,
+    "startDigit": 1,
+    "digits": 2,
+    "jaSec": 6,
+    "enSec": 3
+   },
+   "trainName": {
+    "enabled": false,
+    "startDigit": 1,
+    "digits": 3,
+    "jaSec": 1,
+    "enSec": 1
+   },
+   "info": {
+    "enabled": false,
+    "startDigit": 1,
+    "digits": 3,
+    "jaSec": 1,
+    "enSec": 1
+   },
+   "spare": {
+    "enabled": false,
+    "startDigit": 1,
+    "digits": 3,
+    "jaSec": 1,
+    "enSec": 1
+   }
+  }
  },
  "position": {
   "enabled": true,
@@ -88,7 +123,8 @@
    "delaySec": 5,
    "dwellSec": 0,
    "loop": true,
-   "font": "e233"
+   "font": "e233",
+   "color": ""
   }
  },
  "messages": {
@@ -115,6 +151,7 @@
   "ended": "",
   "endedEn": "",
   "nextStopsFormat": "次は 武蔵中原 に停車致します。",
+  "nextStopsFormatNoStops": "次は 武蔵中原 に停車します。",
   "nextStopsRules": []
  },
  "timetable": [
