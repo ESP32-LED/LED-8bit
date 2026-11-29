@@ -346,13 +346,21 @@
                     { field: "platform", digits: 1, align: "center" }
                 ]
             },
-            colors: { type: "#ffffff", time: "#ffa500", dest: "#ffa500", cars: "#ffa500", platform: "#ffa500", info: "#ffa500", doors: "#ffa500", green: "#00ff00", first: "#ffa500", line: "#ffffff", approach: "#ff3030", scroll: "#ffa500", ended: "#ffa500" },
+            colors: { type: "#ffffff", time: "#ffa500", dest: "#ffa500", cars: "#ffa500", platform: "#ffa500", info: "#ffa500", doors: "#ffa500", green: "#00ff00", first: "#ffa500", line: "#ffffff", trainName: "#ffffff", spare: "#ffa500", approach: "#ff3030", scroll: "#ffa500", ended: "#ffa500" },
             behavior: { advanceDelaySec: 6 },
             approach: { enabled: true, startSec: 15, blinkCount: 12, onMs: 900, offMs: 600, row: "last", blinkTrain: false, english: false, offShows: "blank", text: "まもなく　電車が参ります", textEn: "The train is approaching." },
             lang: { enabled: true, jaSec: 3, enSec: 3 },
-            // 路線名: 種別と同じ場所に出す。first="type"なら 種別→路線名、"line"なら 路線名→種別。
-            // 路線名の表示時間は日英別(jaSec/enSec)で、種別の時間は「全体の日英切り替え時間 − 路線名の時間」になる
-            lineName: { enabled: false, first: "type", jaSec: 1, enSec: 1 },
+            // 切り替え表示(路線名・列車名・案内・予備): 盤面の「左から startDigit 桁目から digits 桁分」を、その時間だけ別の表示に重ねる。
+            // sequence は表示の順番(base=種別などの通常表示)。overlay の時間は日英別で、base の時間は「全体の日英切り替え時間 − overlay の時間の合計」になる
+            overlays: {
+                sequence: ["base", "line", "trainName", "info", "spare"],
+                items: {
+                    line: { enabled: false, startDigit: 1, digits: 3, jaSec: 1, enSec: 1 },
+                    trainName: { enabled: false, startDigit: 1, digits: 3, jaSec: 1, enSec: 1 },
+                    info: { enabled: false, startDigit: 1, digits: 3, jaSec: 1, enSec: 1 },
+                    spare: { enabled: false, startDigit: 1, digits: 3, jaSec: 1, enSec: 1 }
+                }
+            },
             // 在線位置表示: 路線・電車の絵と「発車の何秒前に出すか」は led.json の「在線位置」で決める。
             // 電車が動く時刻(各電車の secBefore)になったら holdSec 秒だけ優先表示し、その後は通常表示に戻る
             position: { enabled: false, holdSec: 15, row: "last", digits: 0 },
@@ -361,9 +369,10 @@
                 // font: "e233" または "gothic"(MSゴシック。この端末にMSゴシックが無いと代わりのゴシック体を縮小して使う)
                 guide: { enabled: false, intervalSec: 120, font: "e233" },   // 案内スクロール(intervalSec=0なら流しっぱなし)
                 // 次停車駅: 到着(ダイヤの到着時刻。無ければ発車のdwellSec秒前)から delaySec 秒たったら流し始める。接近表示の開始までに終わる
-                nextStops: { enabled: false, delaySec: 5, dwellSec: 30, loop: true, font: "e233" }
+                nextStops: { enabled: false, delaySec: 5, dwellSec: 30, loop: true, font: "e233", color: "" } // color: 空欄=スクロール共通の色
             },
             messages: { guide: [], ended: "本日の運転は終わりました", endedEn: "No more trains today.", nextStopsFormat: "{type}　{dest}行き。次の停車駅は{next}です。停車駅は、{stops}です。",
+                nextStopsFormatNoStops: "{type}　{dest}行きです。", // 停車駅がダイヤに無い列車に使う(空欄にすると流さない)
                 // 種別・行先ごとの次停車駅メッセージ: {type, dest, text}。空欄は「どれでも」。種別+行先 > 行先 > 種別 の順に優先。
                 nextStopsRules: [] },
             timetable: []
@@ -391,6 +400,14 @@
         if (c.layout && c.layout.columns) c.layout.columns = c.layout.columns.filter(x => x && x.field !== "pos");
         if (c.position) { delete c.position.placement; delete c.position.secPerCell; }
         if (c.colors) delete c.colors.pos;
+        if (c.lineName && !c.overlays) { // 旧: 路線名は種別の列に重ねていた
+            const typeCol = (c.layout && c.layout.columns || []).find(x => x.field === "type");
+            let start = 1;
+            if (typeCol) { start = 1; for (const col of c.layout.columns) { if (col === typeCol) break; start += Math.max(1, col.digits | 0); } }
+            c.overlays = { sequence: c.lineName.first === "line" ? ["line", "base", "trainName", "info", "spare"] : ["base", "line", "trainName", "info", "spare"],
+                items: { line: { enabled: !!c.lineName.enabled, startDigit: start, digits: typeCol ? Math.max(1, typeCol.digits | 0) : 3, jaSec: c.lineName.jaSec, enSec: c.lineName.enSec } } };
+        }
+        delete c.lineName;
         return c;
     };
 
@@ -407,6 +424,15 @@
         for (const col of c.layout.columns) {
             if (col.field === "time") col.digits = BL.timeDigits(c.layout.timeStyle);
             col.digits = Math.max(1, col.digits | 0);
+        }
+        const ids = ["line", "trainName", "info", "spare"], seen = [];
+        for (const id of c.overlays.sequence || []) if ((id === "base" || ids.includes(id)) && !seen.includes(id)) seen.push(id);
+        for (const id of ["base", ...ids]) if (!seen.includes(id)) seen.push(id);
+        c.overlays.sequence = seen;
+        for (const id of ids) {
+            const o = c.overlays.items[id];
+            o.startDigit = Math.max(1, Math.min(c.layout.cols, o.startDigit | 0 || 1));
+            o.digits = Math.max(1, Math.min(c.layout.cols - o.startDigit + 1, o.digits | 0 || 1));
         }
         c.timetable = (c.timetable || []).map(r => {
             const o = Object.assign({}, r, { sec: BL.parseTime(r.time) });
@@ -520,9 +546,7 @@
         const wd = col.digits * T, lang = ctx.lang, align = col.align || "left";
         if (!train) return BL.createBitmap(wd, T);
         switch (col.field) {
-            case "type":
-                if (ctx.typeShow === "line" && train.line) return textField(cfg, assets, "line", train, "line", train.line, train.lineEn, lang, wd, align);
-                return textField(cfg, assets, "type", train, "type", train.type, train.typeEn, lang, wd, align);
+            case "type": return textField(cfg, assets, "type", train, "type", train.type, train.typeEn, lang, wd, align);
             case "dest": return textField(cfg, assets, "destination", train, "dest", train.dest, train.destEn, lang, wd, align);
             case "info": return textField(cfg, assets, "information", train, "info", lang === "en" && train.infoEn ? train.infoEn : (train.info || ""), train.infoEn, lang, wd, align);
             case "cars": {
@@ -558,12 +582,27 @@
         return BL.createBitmap(wd, T);
     };
 
+    // 切り替え表示の定義: 見出し・ダイヤの項目名・素材カテゴリ・色キー
+    BL.OVERLAYS = {
+        line: { label: "路線名", key: "line", enKey: "lineEn", category: "line", color: "line" },
+        trainName: { label: "列車名", key: "trainName", enKey: "trainNameEn", category: "trainName", color: "trainName" },
+        info: { label: "案内", key: "info", enKey: "infoEn", category: "information", color: "info" },
+        spare: { label: "予備", key: "spare", enKey: "spareEn", category: "spare", color: "spare" }
+    };
+
     BL.renderRow = function (cfg, assets, train, ctx) {
         const W = cfg.layout.cols * T, row = BL.createBitmap(W, T);
         let x = 0;
         for (const col of cfg.layout.columns) {
             BL.blit(row, BL.renderColumn(cfg, assets, col, train, ctx), x, 0);
             x += col.digits * T;
+        }
+        // 切り替え表示の時間なら、指定の位置(左から何桁目から何桁分)をその表示で置き換える
+        const def = BL.OVERLAYS[ctx.typeShow], item = def && cfg.overlays.items[ctx.typeShow];
+        if (def && item && item.enabled && train && train[def.key]) {
+            const x0 = (item.startDigit - 1) * T, w = item.digits * T;
+            for (let y = 0; y < T; y++) for (let xx = x0; xx < Math.min(W, x0 + w); xx++) { const o = (y * W + xx) * 3; row.d[o] = row.d[o + 1] = row.d[o + 2] = 0; }
+            BL.blit(row, textField(cfg, assets, def.category, train, def.color, train[def.key], train[def.enKey], ctx.lang, w, "left"), x0, 0);
         }
         return row;
     };
@@ -610,14 +649,20 @@
         return cand.length ? cand.reduce((a, b) => a.secBefore <= b.secBefore ? a : b) : null;
     };
 
-    // 時刻 nowSec に路線上にいる列車(発車が近い順に最大8本)ごとの電車の絵。同じ位置の絵は1つにまとめる
+    // 時刻 nowSec に路線上にいる列車(発車が近い順に最大8本)ごとの電車の絵。
+    // 同じ位置(同じ絵)に2本以上いるときは、後ろの列車を1つ手前(遠い側)の絵へずらして並べる
     BL.positionSpritesAt = function (cfg, assets, nowSec, trains) {
         const kit = kitFor(assets, cfg.position.digits * T), out = [];
+        const sorted = kit.sprites.slice().sort((a, b) => b.secBefore - a.secBefore); // 先頭が一番遠い位置
+        const used = new Set();
         for (const t of trains || []) {
             const sec = t.sec - nowSec;
             if (sec <= 0) continue;
-            const sp = BL.pickPosition(kit, sec);
-            if (sp && !out.includes(sp)) out.push(sp);
+            let idx = sorted.indexOf(BL.pickPosition(kit, sec));
+            if (idx < 0) continue;
+            while (idx >= 0 && used.has(idx)) idx--;   // 前の列車がいる位置なら、1つ手前へ
+            if (idx < 0) continue;                      // これ以上手前の絵が無ければ出さない
+            used.add(idx); out.push(sorted[idx]);
         }
         return out;
     };
@@ -746,15 +791,23 @@
     // 通常表示の切り替え順を作る。例(種別が先): 日本語種別 → 日本語路線名 → 英語種別 → 英語路線名
     // 路線名の時間は日英別。種別の時間は「全体の日英切り替え時間 − 路線名の時間」
     BL.displaySchedule = function (cfg, assets, st) {
-        const L = cfg.lang, LN = cfg.lineName || {};
+        const L = cfg.lang, OV = cfg.overlays;
         const useEn = !!L.enabled && BL.hasEnglish(cfg, assets, st);
-        const useLine = !!LN.enabled && st.trains.slice(0, cfg.layout.rows).some(t => t.line);
+        const rows = st.trains.slice(0, cfg.layout.rows);
+        // 使う切り替え表示: 有効で、表示中のどれかの列車にその項目が入っているもの
+        const active = id => id !== "base" && OV.items[id] && OV.items[id].enabled && rows.some(t => t[BL.OVERLAYS[id].key]);
         const per = lang => {
             const total = Math.max(0.2, +(lang === "ja" ? L.jaSec : L.enSec) || 3) * 1000;
-            if (!useLine) return [{ lang, show: "type", ms: total }];
-            const lineMs = Math.min(total, Math.max(0, +(lang === "ja" ? LN.jaSec : LN.enSec) || 0) * 1000), typeMs = total - lineMs;
-            const seq = LN.first === "line" ? [["line", lineMs], ["type", typeMs]] : [["type", typeMs], ["line", lineMs]];
-            const out = seq.filter(x => x[1] > 0).map(([show, ms]) => ({ lang, show, ms }));
+            const ovMs = {};
+            let used = 0;
+            for (const id of OV.sequence) if (active(id)) { ovMs[id] = Math.max(0, +(lang === "ja" ? OV.items[id].jaSec : OV.items[id].enSec) || 0) * 1000; used += ovMs[id]; }
+            if (used > total) for (const id in ovMs) ovMs[id] = ovMs[id] * total / used; // 合計が全体を超えたら比例して縮める
+            const baseMs = Math.max(0, total - Math.min(used, total));
+            const out = [];
+            for (const id of OV.sequence) {
+                const ms = id === "base" ? baseMs : ovMs[id];
+                if (ms > 0) out.push({ lang, show: id === "base" ? "type" : id, ms });
+            }
             return out.length ? out : [{ lang, show: "type", ms: total }];
         };
         const out = per("ja");
@@ -848,11 +901,12 @@
     }
     BL.scrollBitmapFor = scrollBitmap; // ツールのプレビュー用
 
-    // 次停車駅のメッセージ。種別+行先 > 行先 > 種別 の順に規則を探し、無ければ既定の文面(停車駅が無いときは流さない=null)
-    BL.nextStopsText = function (cfg, t) {
+    // 次停車駅のメッセージと色。種別+行先 > 行先 > 種別 の順に規則を探し、無ければ既定の文面(停車駅が無い列車は専用の文面。それも空なら null)
+    BL.nextStopsMessage = function (cfg, t) {
         const stops = t.stops || [];
         const fill = fmt => String(fmt || "").replace(/\{type\}/g, t.type || "").replace(/\{dest\}/g, t.dest || "")
             .replace(/\{line\}/g, t.line || "").replace(/\{next\}/g, stops[0] || "").replace(/\{stops\}/g, stops.join("、"));
+        const base = cfg.scroll.nextStops.color || "";
         let best = null, bestScore = 0;
         for (const r of cfg.messages.nextStopsRules || []) {
             if (!r || !r.text) continue;
@@ -861,12 +915,13 @@
             const score = (r.type ? 1 : 0) + (r.dest ? 2 : 0) + 0.01; // 種別+行先(3) > 行先(2) > 種別(1) > どれでも
             if (score > bestScore) { best = r; bestScore = score; }
         }
-        if (best) return fill(best.text);
-        return stops.length ? fill(cfg.messages.nextStopsFormat) : null;
+        if (best) return { text: fill(best.text), color: best.color || base };
+        if (stops.length) return { text: fill(cfg.messages.nextStopsFormat), color: base };
+        const alt = cfg.messages.nextStopsFormatNoStops;
+        return alt ? { text: fill(alt), color: base } : null;
     };
+    BL.nextStopsText = function (cfg, t) { const m = BL.nextStopsMessage(cfg, t); return m ? m.text : null; };
 
-    // いま流すスクロール。優先: 次停車駅(駅到着後) > 案内(頻度に従う)。無ければ null
-    // 戻り値 {kind, bm, startSec, loop, key}  位置は BL.scrollX で求める
     // 次停車駅スクロールの時間帯(到着+delaySec 〜 発車+進段の遅れ)。接近表示が始まるとそちらが優先される
     BL.nextStopsWindow = function (cfg, t) {
         const ns = cfg.scroll.nextStops;
@@ -883,10 +938,10 @@
         if (sc.nextStops.enabled) {
             const w = BL.nextStopsWindow(cfg, t0);
             if (nowSec >= w.start && nowSec < w.end) {
-                const text = BL.nextStopsText(cfg, t0);
-                if (text) {
-                    const bm = scrollBitmap(cfg, assets, [text], sc.nextStops.font || "e233");
-                    if (sc.nextStops.loop || nowSec - w.start < (bm.w + W) / speed) return { kind: "nextStops", bm, startSec: w.start, loop: !!sc.nextStops.loop, key: "n|" + (sc.nextStops.font || "e233") + "|" + text };
+                const msg = BL.nextStopsMessage(cfg, t0);
+                if (msg) {
+                    const bm = scrollBitmap(cfg, assets, [msg], sc.nextStops.font || "e233");
+                    if (sc.nextStops.loop || nowSec - w.start < (bm.w + W) / speed) return { kind: "nextStops", bm, startSec: w.start, loop: !!sc.nextStops.loop, key: "n|" + (sc.nextStops.font || "e233") + "|" + msg.color + "|" + msg.text };
                 }
             }
         }
@@ -951,6 +1006,8 @@
                 { id: "green", name: "グリーン", items: [] },
                 { id: "first", name: "始発", items: [] },
                 { id: "line", name: "路線名", items: [] },
+                { id: "trainName", name: "列車名", items: [] },
+                { id: "spare", name: "予備", items: [] },
                 { id: "information", name: "案内", items: [] },
                 { id: "time", name: "時刻(timeRole: hour=左2桁 / colon=: / minute=右2桁)", items: [] },
                 { id: "position", name: "在線位置(pos_base=線路 / secBefore=発車の何秒前から出すか)", items: [] },
