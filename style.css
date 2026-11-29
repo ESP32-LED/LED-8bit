@@ -1787,18 +1787,42 @@ a,
     display: none !important;
 }
 
+#boardSelectList {
+    grid-template-columns: repeat(2, 1fr);
+}
+
 #boardSelectList .vehicleIcons {
     display: flex;
     flex: 0 0 auto;
 }
 
 #boardSelectList .vehicleIcon {
-    width: 84px;
-    height: 28px;
+    width: 170px;
+    height: 40px;
     object-fit: contain;
 }
 
 #boardSelectList .vehicleText {
     flex: 1 1 auto;
     min-width: 0;
+}
+
+/* 幅がせまい画面でも2列のまま。アイコンを上、文字を下にする */
+@media (max-width: 760px) {
+    #boardSelectList button {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+    }
+
+    #boardSelectList .vehicleIcon {
+        width: 100%;
+        max-width: 170px;
+        height: auto;
+        max-height: 40px;
+    }
+}
+
+#boardStatusText {
+    white-space: pre-line;
 }

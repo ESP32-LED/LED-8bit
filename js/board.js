@@ -231,7 +231,20 @@ const BoardApp = (function () {
         const mode = { normal: "通常表示", approach: "接近表示中", position: "在線位置(優先表示)", ended: "終了(終電後)" }[st.mode]
             + (sp ? (sp.kind === "nextStops" ? " + 次停車駅スクロール" : " + 案内スクロール") : "");
         const next = st.trains[0] ? `次: ${st.trains[0].time} ${st.trains[0].type || ""} ${st.trains[0].dest || ""}行 (あと${Math.round(st.secToDep)}秒)` : "";
-        el.textContent = `仮想時刻 ${clock} ×${S.speed} / ${mode} / ${next}`;
+        el.textContent = `仮想時刻 ${clock} ×${S.speed} / ${mode} / ${next}` + scrollDiagnosis(st);
+    }
+
+    // 次停車駅スクロールが流れる時間帯・流れない理由を表示する(確認用)
+    function scrollDiagnosis(st) {
+        const cfg = S.cfg, t0 = st.trains && st.trains[0];
+        if (!cfg || !t0) return "";
+        const ns = cfg.scroll.nextStops, fmt = BL.formatTime;
+        if (!ns.enabled) return "\n次停車駅スクロール: 使わない設定です(config.json の scroll.nextStops.enabled)";
+        if (cfg.layout.rows < 2) return "\n次停車駅スクロール: 段数が1段のため流せません";
+        const w = BL.nextStopsWindow(cfg, t0), text = BL.nextStopsText(cfg, t0);
+        if (!text) return `\n次停車駅スクロール: この列車は流す文面がありません(停車駅が空で、停車駅の無い列車の文面も規則も無し)`;
+        if (w.end <= w.start) return `\n次停車駅スクロール: 流れる時間がありません(${fmt(w.start)}〜${fmt(w.end)})。到着を早めるか、流し始めを短くしてください`;
+        return `\n次停車駅スクロール: ${fmt(w.start)}〜${fmt(w.end)} に流れます(到着 ${fmt(w.arr)})`;
     }
 
     function resize() {
