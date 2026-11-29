@@ -77,8 +77,8 @@
   "sequence": [
    "base",
    "trainName",
-   "line",
    "info",
+   "line",
    "spare"
   ],
   "items": {
