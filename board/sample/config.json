@@ -36,6 +36,8 @@
   "green": "#00ff00",
   "first": "#ffa500",
   "line": "#ffffff",
+  "trainName": "#ffffff",
+  "spare": "#ffa500",
   "approach": "#ff3030",
   "scroll": "#ffa500",
   "ended": "#ffa500"
@@ -61,11 +63,44 @@
   "jaSec": 12,
   "enSec": 5
  },
- "lineName": {
-  "enabled": false,
-  "first": "type",
-  "jaSec": 1,
-  "enSec": 1
+ "overlays": {
+  "sequence": [
+   "base",
+   "line",
+   "trainName",
+   "info",
+   "spare"
+  ],
+  "items": {
+   "line": {
+    "enabled": false,
+    "startDigit": 1,
+    "digits": 2,
+    "jaSec": 1,
+    "enSec": 1
+   },
+   "trainName": {
+    "enabled": false,
+    "startDigit": 1,
+    "digits": 3,
+    "jaSec": 1,
+    "enSec": 1
+   },
+   "info": {
+    "enabled": false,
+    "startDigit": 1,
+    "digits": 3,
+    "jaSec": 1,
+    "enSec": 1
+   },
+   "spare": {
+    "enabled": false,
+    "startDigit": 1,
+    "digits": 3,
+    "jaSec": 1,
+    "enSec": 1
+   }
+  }
  },
  "position": {
   "enabled": true,
@@ -80,19 +115,38 @@
   "color": "#ffa500",
   "guide": {
    "enabled": false,
-   "intervalSec": 120
+   "intervalSec": 120,
+   "font": "e233"
   },
   "nextStops": {
    "enabled": true,
+   "delaySec": 5,
    "dwellSec": 30,
-   "loop": false
+   "loop": false,
+   "font": "gothic",
+   "color": ""
   }
  },
  "messages": {
   "guide": [],
   "ended": "",
   "endedEn": "No more trains today.",
-  "nextStopsFormat": "次は 小机 に停まります。"
+  "nextStopsFormat": "次は 小机 に停まります。",
+  "nextStopsFormatNoStops": "{type}　{dest}行きです。",
+  "nextStopsRules": [
+   {
+    "type": "普通",
+    "dest": "",
+    "text": "次は 小　机 に停車致します。",
+    "color": "#0dc700"
+   },
+   {
+    "type": "快速",
+    "dest": "",
+    "text": "次は 鴨　居 に停車致します。",
+    "color": "#0dc700"
+   }
+  ]
  },
  "timetable": [
   {
