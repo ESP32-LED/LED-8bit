@@ -24,7 +24,7 @@
    "description": "埼京線・湘南新宿ライン・成田エクスプレス",
    "dir": "shibuya3",
    "icon": "icon1.png",
-   "config": "config.json",
+   "config": "config (1).json",
    "led": "led.json"
   }
  ]
