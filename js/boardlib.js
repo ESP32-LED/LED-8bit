@@ -45,7 +45,26 @@
 
     /* ---------- 文字 ---------- */
     // fonts = { kanji: font_E233.json, ascii: ascii8x16.json }
-    BL.glyphFor = function (ch, fonts) {
+    // E233フォントに無い濁点・半濁点つきのかな(デ・ギ など)は、元のかなを少し縮めて右上に点を足して作る
+    const MARKS = { "\u3099": [".#.#", ".#.#", "#.#."], "\u309a": [".##.", "#..#", "#..#", ".##."] };
+    function composeKana(ch, fonts) {
+        const d = ch.normalize("NFD");
+        if (d.length !== 2 || !MARKS[d[1]]) return null;
+        const base = fonts.kanji && fonts.kanji[d[0]];
+        if (!base || base.length !== 256) return null;
+        const bits = new Array(256).fill(0), W = 13, H = 14;
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+            const sx0 = Math.floor(x * 16 / W), sx1 = Math.max(sx0 + 1, Math.ceil((x + 1) * 16 / W)), sy0 = Math.floor(y * 16 / H), sy1 = Math.max(sy0 + 1, Math.ceil((y + 1) * 16 / H));
+            let on = 0;
+            for (let sy = sy0; sy < sy1 && sy < 16 && !on; sy++) for (let sx = sx0; sx < sx1 && sx < 16; sx++) if (base[sy * 16 + sx]) { on = 1; break; }
+            bits[(y + 2) * 16 + x] = on;
+        }
+        MARKS[d[1]].forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] === "#") bits[y * 16 + 12 + x] = 1; });
+        return bits;
+    }
+
+    // strict=true のときは代用の字形を使わない(「フォントに無い文字」の判定用)
+    BL.glyphFor = function (ch, fonts, strict) {
         const code = ch.codePointAt(0);
         if (code < 0x80) {
             const a = fonts.ascii && fonts.ascii.glyphs && fonts.ascii.glyphs[ch];
@@ -59,6 +78,13 @@
             if (a) return { w: 8, bits: a };
         }
         if (ch === "\u3000") return { w: 16, bits: new Array(256).fill(0), blank: true };
+        const comp = composeKana(ch, fonts);
+        if (comp) return { w: 16, bits: comp, composed: true };
+        // E233に無い漢字などは、この端末のゴシック体で16ドットに描いて代用する(ブラウザのみ)
+        if (!strict && code >= 0x80 && typeof document !== "undefined" && BL.gothicFonts && fonts.ascii) {
+            const g = BL.gothicFonts(fonts.ascii), bits = g && g.kanji[ch];
+            if (bits && bits.length === 256) return { w: 16, bits, fallback: true };
+        }
         return null;
     };
 
@@ -118,7 +144,7 @@
     // フォントに無い文字(表示されず空白になる)を返す
     BL.missingChars = function (text, fonts) {
         const out = [];
-        for (const ch of String(text || "")) if (!BL.glyphFor(ch, fonts) && !out.includes(ch)) out.push(ch);
+        for (const ch of String(text || "")) if (!BL.glyphFor(ch, fonts, true) && !out.includes(ch)) out.push(ch);
         return out;
     };
 
@@ -346,19 +372,20 @@
                     { field: "platform", digits: 1, align: "center" }
                 ]
             },
-            colors: { type: "#ffffff", time: "#ffa500", dest: "#ffa500", cars: "#ffa500", platform: "#ffa500", info: "#ffa500", doors: "#ffa500", green: "#00ff00", first: "#ffa500", line: "#ffffff", trainName: "#ffffff", spare: "#ffa500", approach: "#ff3030", scroll: "#ffa500", ended: "#ffa500" },
+            colors: { type: "#ffffff", time: "#ffa500", dest: "#ffa500", cars: "#ffa500", platform: "#ffa500", info: "#ffa500", doors: "#ffa500", green: "#00ff00", first: "#ffa500", line: "#ffffff", trainName: "#ffffff", spare: "#ffa500", gou: "#ff0000", approach: "#ff3030", scroll: "#ffa500", ended: "#ffa500" },
             behavior: { advanceDelaySec: 6 },
-            approach: { enabled: true, startSec: 15, blinkCount: 12, onMs: 900, offMs: 600, row: "last", blinkTrain: false, english: false, offShows: "blank", text: "まもなく　電車が参ります", textEn: "The train is approaching." },
+            approach: { enabled: true, basis: "arrival", startSec: 15, blinkCount: 12, onMs: 900, offMs: 600, row: "last", blinkTrain: false, english: false, offShows: "blank", text: "まもなく　電車が参ります", textEn: "The train is approaching." },
             lang: { enabled: true, jaSec: 3, enSec: 3 },
             // 切り替え表示(路線名・列車名・案内・予備): 盤面の「左から startDigit 桁目から digits 桁分」を、その時間だけ別の表示に重ねる。
             // sequence は表示の順番(base=種別などの通常表示)。overlay の時間は日英別で、base の時間は「全体の日英切り替え時間 − overlay の時間の合計」になる
             overlays: {
-                sequence: ["base", "line", "trainName", "info", "spare"],
+                sequence: ["base", "line", "trainName", "info", "spare", "gou"],
                 items: {
                     line: { enabled: false, startDigit: 1, digits: 3, jaSec: 1, enSec: 1 },
                     trainName: { enabled: false, startDigit: 1, digits: 3, jaSec: 1, enSec: 1 },
                     info: { enabled: false, startDigit: 1, digits: 3, jaSec: 1, enSec: 1 },
-                    spare: { enabled: false, startDigit: 1, digits: 3, jaSec: 1, enSec: 1 }
+                    spare: { enabled: false, startDigit: 1, digits: 3, jaSec: 1, enSec: 1 },
+                    gou: { enabled: false, startDigit: 1, digits: 2, jaSec: 1, enSec: 1 }   // 号数は横幅2桁固定
                 }
             },
             // 在線位置表示: 路線・電車の絵と「発車の何秒前に出すか」は led.json の「在線位置」で決める。
@@ -400,6 +427,7 @@
         if (c.layout && c.layout.columns) c.layout.columns = c.layout.columns.filter(x => x && x.field !== "pos");
         if (c.position) { delete c.position.placement; delete c.position.secPerCell; }
         if (c.colors) delete c.colors.pos;
+        if (c.colors && c.colors.gou === "#ffa500") delete c.colors.gou; // 旧版の初期値(橙)は、赤の初期値に置き換える
         if (c.lineName && !c.overlays) { // 旧: 路線名は種別の列に重ねていた
             const typeCol = (c.layout && c.layout.columns || []).find(x => x.field === "type");
             let start = 1;
@@ -408,6 +436,16 @@
                 items: { line: { enabled: !!c.lineName.enabled, startDigit: start, digits: typeCol ? Math.max(1, typeCol.digits | 0) : 3, jaSec: c.lineName.jaSec, enSec: c.lineName.enSec } } };
         }
         delete c.lineName;
+        return c;
+    };
+
+    // 切り替え表示の並び・位置を整える(足りない項目は補う)。ツールが古い設定を読んだときにも使う
+    BL.fixOverlays = function (c) {
+        const ids = ["line", "trainName", "info", "spare", "gou"], seen = [];
+        for (const id of (c.overlays && c.overlays.sequence) || []) if ((id === "base" || ids.includes(id)) && !seen.includes(id)) seen.push(id);
+        for (const id of ["base", ...ids]) if (!seen.includes(id)) seen.push(id);
+        c.overlays.sequence = seen;
+        for (const id of ids) { c.overlays.items[id] = Object.assign({ enabled: false, startDigit: 1, digits: id === "gou" ? 2 : 3, jaSec: 1, enSec: 1 }, c.overlays.items[id]); c.overlays.items[id].withPrev = !!c.overlays.items[id].withPrev; }
         return c;
     };
 
@@ -425,14 +463,15 @@
             if (col.field === "time") col.digits = BL.timeDigits(c.layout.timeStyle);
             col.digits = Math.max(1, col.digits | 0);
         }
-        const ids = ["line", "trainName", "info", "spare"], seen = [];
+        const ids = ["line", "trainName", "info", "spare", "gou"], seen = [];
         for (const id of c.overlays.sequence || []) if ((id === "base" || ids.includes(id)) && !seen.includes(id)) seen.push(id);
         for (const id of ["base", ...ids]) if (!seen.includes(id)) seen.push(id);
         c.overlays.sequence = seen;
+        BL.fixOverlays(c);
         for (const id of ids) {
             const o = c.overlays.items[id];
             o.startDigit = Math.max(1, Math.min(c.layout.cols, o.startDigit | 0 || 1));
-            o.digits = Math.max(1, Math.min(c.layout.cols - o.startDigit + 1, o.digits | 0 || 1));
+            o.digits = id === "gou" ? Math.min(2, c.layout.cols - o.startDigit + 1) : Math.max(1, Math.min(c.layout.cols - o.startDigit + 1, o.digits | 0 || 1));
         }
         c.timetable = (c.timetable || []).map(r => {
             const o = Object.assign({}, r, { sec: BL.parseTime(r.time) });
@@ -468,6 +507,11 @@
     };
 
     // assets を渡すと在線位置の優先表示(mode="position")も判定する。優先順位: 接近 > 在線位置 > スクロール > 通常
+    // 到着時刻: ダイヤの「到着」があればそれ、無ければ発車の dwellSec 秒前
+    BL.arrivalSec = function (cfg, t) {
+        return t.arrSec != null ? t.arrSec : t.sec - Math.max(0, +cfg.scroll.nextStops.dwellSec || 0);
+    };
+
     BL.computeState = function (cfg, nowSec, assets) {
         const delay = cfg.behavior.advanceDelaySec;
         const idx = cfg.timetable.findIndex(t => t.sec + delay > nowSec);
@@ -477,12 +521,14 @@
         st.secToDep = st.trains[0].sec - nowSec;
         st.posTrains = cfg.timetable.slice(idx, idx + 8); // 在線位置は、路線上にいる複数の列車を同時に出す
         const ap = cfg.approach;
+        // 接近表示→到着→(スクロール)→発車。basis="arrival"なら到着の startSec 秒前から、"departure"なら発車の startSec 秒前から始める
+        const refSec = t => ap.basis === "departure" ? t.sec : BL.arrivalSec(cfg, t);
         if (ap.enabled) {
             // 表示される各段の列車について接近中かを調べる(発車間隔が短いと2本以上が同時に接近中になる)
             const total = ap.blinkCount * (ap.onMs + ap.offMs), idxs = [];
             let el0 = null;
             st.trains.slice(0, cfg.layout.rows).forEach((t, i) => {
-                const el = (ap.startSec - (t.sec - nowSec)) * 1000;
+                const el = (ap.startSec - (refSec(t) - nowSec)) * 1000;
                 if (el >= 0 && el < total) { idxs.push(i); if (el0 === null) el0 = el; }
             });
             if (idxs.length) {
@@ -582,12 +628,70 @@
         return BL.createBitmap(wd, T);
     };
 
+    // 号数(横幅2桁=32ドット固定): 1桁は「全角数字(1〜9)＋号」、2桁は「数字(0〜9)×2＋号」、3桁は「数字(0〜9)×3＋号小」を並べる
+    BL.gouItems = function (assets) {
+        const cat = assets && assets.led && assets.led.categories && assets.led.categories.find(c => c.id === "gou");
+        return cat && cat.items ? cat.items : [];
+    };
+    // 添付された「数字類」の画像(号数用)。led.json に号数の画像が無いときに、そのまま使う。各行はビット列(左端が最上位ビット)
+    BL.GOU_BUILTIN = {"digit":{"0":{"w":8,"rows":[0,120,132,132,132,132,132,132,132,132,132,132,132,132,120,0]},"1":{"w":8,"rows":[0,16,48,80,16,16,16,16,16,16,16,16,16,16,124,0]},"2":{"w":8,"rows":[0,120,132,132,4,4,4,8,16,32,64,128,128,132,252,0]},"3":{"w":8,"rows":[0,120,132,4,4,4,8,48,8,4,4,4,4,132,120,0]},"4":{"w":8,"rows":[0,8,24,40,40,72,72,72,136,136,136,252,8,8,60,0]},"5":{"w":8,"rows":[0,252,128,128,128,128,184,196,132,4,4,4,4,132,120,0]},"6":{"w":8,"rows":[0,120,132,128,128,128,128,184,196,132,132,132,132,132,120,0]},"7":{"w":8,"rows":[0,252,132,132,4,8,8,16,16,16,16,16,16,16,16,0]},"8":{"w":8,"rows":[0,120,132,132,132,132,132,120,132,132,132,132,132,132,120,0]},"9":{"w":8,"rows":[0,120,132,132,132,132,132,132,140,116,4,4,4,132,120,0]}},"single":{"1":{"w":16,"rows":[0,256,768,1280,256,256,256,256,256,256,256,256,256,256,1984,0]},"2":{"w":16,"rows":[0,1984,2080,4112,4112,16,32,64,384,512,1024,2048,4096,4112,8176,0]},"3":{"w":16,"rows":[0,1984,2080,4112,16,16,32,448,32,16,16,16,4112,2080,1984,0]},"4":{"w":16,"rows":[0,64,192,320,320,576,576,1088,2112,2112,4160,8184,64,64,496,0]},"5":{"w":16,"rows":[0,8176,4096,4096,4096,4096,6080,6176,4112,16,16,16,4112,2080,1984,0]},"6":{"w":16,"rows":[0,1984,2080,4112,4096,4096,6080,6176,4112,4112,4112,4112,4112,2080,1984,0]},"7":{"w":16,"rows":[0,8176,4112,4112,4128,32,64,64,128,128,128,256,256,256,256,0]},"8":{"w":16,"rows":[0,1984,2080,4112,4112,4112,2080,1984,2080,4112,4112,4112,4112,2080,1984,0]},"9":{"w":16,"rows":[0,1984,2080,4112,4112,4112,4112,4112,2096,2000,16,16,4112,2080,1984,0]}},"suffix":{"w":16,"rows":[0,8176,4112,4112,4112,8176,0,65534,1024,1024,4080,4112,16,16,32,448]},"suffixSmall":{"w":7,"rows":[0,62,34,34,62,0,127,16,28,2,2,2,2,34,28,0]}};
+
+    function gouBuiltin(role, val, rgb) {
+        const t = BL.GOU_BUILTIN[role], e = role === "digit" || role === "single" ? t && t[String(val)] : t;
+        if (!e) return null;
+        const bm = BL.createBitmap(e.w, T);
+        for (let y = 0; y < T; y++) for (let x = 0; x < e.w; x++) if ((e.rows[y] >> (e.w - 1 - x)) & 1) { const o = (y * e.w + x) * 3; bm.d[o] = rgb[0]; bm.d[o + 1] = rgb[1]; bm.d[o + 2] = rgb[2]; }
+        return bm;
+    }
+
+    // lang="en" のときは「号」「号小」を出さず、数字だけを並べる
+    BL.gouBitmap = function (assets, value, rgb, lang) {
+        const digits = String(value == null ? "" : value).replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/\D/g, "").slice(0, 3);
+        const out = BL.createBitmap(32, T);
+        if (!digits) return out;
+        const items = BL.gouItems(assets), fonts = assets.fonts;
+        const img = (role, val, fallback) => {
+            const it = items.find(i => i.gouRole === role && (val == null || i.gouValue === val));
+            return (it && BL.itemBitmap(it, "ja")) || gouBuiltin(role, val, rgb) || fallback();
+        };
+        const gen = (text, w) => BL.textBitmap(text, w, fonts, rgb, { align: "center" });
+        const d = [...digits].map(Number);
+        const en = lang === "en";
+        const parts = d.length === 1 ? [img("single", d[0], () => gen(String(d[0]), 16))].concat(en ? [] : [img("suffix", null, () => gen("号", 16))])
+            : d.length === 2 ? [img("digit", d[0], () => gen(String(d[0]), 8)), img("digit", d[1], () => gen(String(d[1]), 8))].concat(en ? [] : [img("suffix", null, () => gen("号", 16))])
+            : [img("digit", d[0], () => gen(String(d[0]), 8)), img("digit", d[1], () => gen(String(d[1]), 8)), img("digit", d[2], () => gen(String(d[2]), 8))].concat(en ? [] : [img("suffixSmall", null, () => gen("号", 7))]);
+        let x = 0;
+        for (const p of parts) { BL.blit(out, p, x, 0); x += p.w; }
+        // 号数の色は1色に統一する(画像の色にかかわらず、設定の「号数」の色。初期値は赤)
+        for (let i = 0; i < out.d.length; i += 3) if (out.d[i] | out.d[i + 1] | out.d[i + 2]) { out.d[i] = rgb[0]; out.d[i + 1] = rgb[1]; out.d[i + 2] = rgb[2]; }
+        return out;
+    };
+
+    // 文字で出す項目のうち、桁数に入りきらず潰れて読めなくなるもの(素材の画像がある場合は対象外)を調べる
+    BL.squeezeReport = function (cfg, assets) {
+        const FIELD = { type: ["種別", "type", t => t.type], dest: ["行先", "destination", t => t.dest], green: ["グリーン", "green", t => t.green],
+            first: ["始発", "first", t => t.first], info: ["案内", "information", t => t.info], doors: ["ドア数", "doors", t => /^\d+$/.test(t.doors || "") ? t.doors + "ドア" : t.doors || ""] };
+        const out = [], seen = new Set();
+        for (const col of cfg.layout.columns) {
+            const f = FIELD[col.field]; if (!f) continue;
+            for (const t of cfg.timetable) {
+                const txt = String(f[2](t) || ""); if (!txt || seen.has(col.field + "|" + txt)) continue;
+                seen.add(col.field + "|" + txt);
+                if (BL.itemBitmap(BL.findItem(assets.led, f[1], txt), "ja")) continue;
+                let w = 0; for (const ch of txt) { const g = BL.glyphFor(ch, assets.fonts); w += g ? g.w : 16; }
+                if (w > col.digits * T * 1.35) out.push({ field: f[0], text: txt, digits: col.digits, need: Math.ceil(w / T) });
+            }
+        }
+        return out;
+    };
+
     // 切り替え表示の定義: 見出し・ダイヤの項目名・素材カテゴリ・色キー
     BL.OVERLAYS = {
         line: { label: "路線名", key: "line", enKey: "lineEn", category: "line", color: "line" },
         trainName: { label: "列車名", key: "trainName", enKey: "trainNameEn", category: "trainName", color: "trainName" },
         info: { label: "案内", key: "info", enKey: "infoEn", category: "information", color: "info" },
-        spare: { label: "予備", key: "spare", enKey: "spareEn", category: "spare", color: "spare" }
+        spare: { label: "予備", key: "spare", enKey: "spareEn", category: "spare", color: "spare" },
+        gou: { label: "号数", key: "gou", enKey: "gou", category: "gou", color: "gou" }
     };
 
     BL.renderRow = function (cfg, assets, train, ctx) {
@@ -597,12 +701,15 @@
             BL.blit(row, BL.renderColumn(cfg, assets, col, train, ctx), x, 0);
             x += col.digits * T;
         }
-        // 切り替え表示の時間なら、指定の位置(左から何桁目から何桁分)をその表示で置き換える
-        const def = BL.OVERLAYS[ctx.typeShow], item = def && cfg.overlays.items[ctx.typeShow];
-        if (def && item && item.enabled && train && train[def.key]) {
+        // 切り替え表示の時間なら、指定の位置(左から何桁目から何桁分)をその表示で置き換える。
+        // typeShow は "line" のほか、同時に出す "line+trainName" のように「+」でつなげて複数を指定できる
+        for (const id of String(ctx.typeShow || "").split("+")) {
+            const def = BL.OVERLAYS[id], item = def && cfg.overlays.items[id];
+            if (!(def && item && item.enabled && train && train[def.key])) continue;
             const x0 = (item.startDigit - 1) * T, w = item.digits * T;
             for (let y = 0; y < T; y++) for (let xx = x0; xx < Math.min(W, x0 + w); xx++) { const o = (y * W + xx) * 3; row.d[o] = row.d[o + 1] = row.d[o + 2] = 0; }
-            BL.blit(row, textField(cfg, assets, def.category, train, def.color, train[def.key], train[def.enKey], ctx.lang, w, "left"), x0, 0);
+            const bm = id === "gou" ? BL.gouBitmap(assets, train.gou, colorOf(cfg, "gou", train), ctx.lang) : textField(cfg, assets, def.category, train, def.color, train[def.key], train[def.enKey], ctx.lang, w, "left");
+            BL.blit(row, bm, x0, 0);
         }
         return row;
     };
@@ -796,18 +903,25 @@
         const rows = st.trains.slice(0, cfg.layout.rows);
         // 使う切り替え表示: 有効で、表示中のどれかの列車にその項目が入っているもの
         const active = id => id !== "base" && OV.items[id] && OV.items[id].enabled && rows.some(t => t[BL.OVERLAYS[id].key]);
+        // 順番の並びを「同時に出す組」にまとめる(withPrev=前の項目と同時。通常の表示と同時にもできる)
+        const groups = [];
+        for (const id of OV.sequence) {
+            if (id === "base") { groups.push({ base: true, ids: [] }); continue; }
+            if (!active(id)) continue;
+            if (OV.items[id].withPrev && groups.length) groups[groups.length - 1].ids.push(id);
+            else groups.push({ base: false, ids: [id] });
+        }
+        if (!groups.some(g => g.base)) groups.unshift({ base: true, ids: [] });
         const per = lang => {
             const total = Math.max(0.2, +(lang === "ja" ? L.jaSec : L.enSec) || 3) * 1000;
-            const ovMs = {};
-            let used = 0;
-            for (const id of OV.sequence) if (active(id)) { ovMs[id] = Math.max(0, +(lang === "ja" ? OV.items[id].jaSec : OV.items[id].enSec) || 0) * 1000; used += ovMs[id]; }
-            if (used > total) for (const id in ovMs) ovMs[id] = ovMs[id] * total / used; // 合計が全体を超えたら比例して縮める
-            const baseMs = Math.max(0, total - Math.min(used, total));
+            const sec = id => Math.max(0, +(lang === "ja" ? OV.items[id].jaSec : OV.items[id].enSec) || 0) * 1000;
+            const ms = groups.map(g => g.base ? 0 : Math.max(0, ...g.ids.map(sec)));
+            const used = ms.reduce((a, b) => a + b, 0), k = used > total ? total / used : 1; // 合計が全体を超えたら比例して縮める
             const out = [];
-            for (const id of OV.sequence) {
-                const ms = id === "base" ? baseMs : ovMs[id];
-                if (ms > 0) out.push({ lang, show: id === "base" ? "type" : id, ms });
-            }
+            groups.forEach((g, i) => {
+                const t = g.base ? Math.max(0, total - Math.min(used, total)) : ms[i] * k;
+                if (t > 0) out.push({ lang, show: g.ids.join("+") || "type", ms: t });
+            });
             return out.length ? out : [{ lang, show: "type", ms: total }];
         };
         const out = per("ja");
@@ -925,10 +1039,11 @@
     // 次停車駅スクロールの時間帯(到着+delaySec 〜 発車+進段の遅れ)。接近表示が始まるとそちらが優先される
     BL.nextStopsWindow = function (cfg, t) {
         const ns = cfg.scroll.nextStops;
-        const arr = t.arrSec != null ? t.arrSec : t.sec - Math.max(0, +ns.dwellSec || 0);
+        const arr = BL.arrivalSec(cfg, t);
         const start = arr + Math.max(0, +ns.delaySec || 0);
-        let end = t.sec + cfg.behavior.advanceDelaySec;
-        if (cfg.approach.enabled) end = Math.min(end, t.sec - cfg.approach.startSec); // 接近表示の開始まで
+        let end = t.sec; // 発車まで流す
+        // 接近表示が発車基準(従来)のときだけ、接近表示の開始までに終える
+        if (cfg.approach.enabled && cfg.approach.basis === "departure") end = Math.min(end, t.sec - cfg.approach.startSec);
         return { arr, start, end };
     };
 
@@ -1008,6 +1123,7 @@
                 { id: "line", name: "路線名", items: [] },
                 { id: "trainName", name: "列車名", items: [] },
                 { id: "spare", name: "予備", items: [] },
+                { id: "gou", name: "号数(gouRole: single=1桁用/digit=2・3桁用/suffix=号/suffixSmall=号小)", items: [] },
                 { id: "information", name: "案内", items: [] },
                 { id: "time", name: "時刻(timeRole: hour=左2桁 / colon=: / minute=右2桁)", items: [] },
                 { id: "position", name: "在線位置(pos_base=線路 / secBefore=発車の何秒前から出すか)", items: [] },
