@@ -14,7 +14,7 @@
     "align": "left"
    },
    {
-    "field": "info",
+    "field": "green",
     "digits": 1,
     "align": "left"
    },
@@ -48,6 +48,7 @@
   "line": "#ffffff",
   "trainName": "#ffffff",
   "spare": "#ffa500",
+  "gou": "#ff0000",
   "approach": "#ff3030",
   "scroll": "#ffa500",
   "ended": "#ffa500"
@@ -57,7 +58,8 @@
  },
  "approach": {
   "enabled": true,
-  "startSec": 50,
+  "basis": "arrival",
+  "startSec": 20,
   "blinkCount": 12,
   "onMs": 900,
   "offMs": 600,
@@ -77,6 +79,7 @@
   "sequence": [
    "base",
    "trainName",
+   "gou",
    "info",
    "line",
    "spare"
@@ -87,28 +90,40 @@
     "startDigit": 1,
     "digits": 3,
     "jaSec": 1,
-    "enSec": 1
+    "enSec": 1,
+    "withPrev": false
    },
    "trainName": {
     "enabled": true,
     "startDigit": 1,
     "digits": 3,
     "jaSec": 6,
-    "enSec": 3
+    "enSec": 3,
+    "withPrev": false
    },
    "info": {
-    "enabled": true,
+    "enabled": false,
     "startDigit": 5,
     "digits": 2,
     "jaSec": 6,
-    "enSec": 3
+    "enSec": 3,
+    "withPrev": false
    },
    "spare": {
     "enabled": false,
     "startDigit": 1,
     "digits": 3,
     "jaSec": 1,
-    "enSec": 1
+    "enSec": 1,
+    "withPrev": false
+   },
+   "gou": {
+    "enabled": true,
+    "startDigit": 5,
+    "digits": 2,
+    "jaSec": 6,
+    "enSec": 3,
+    "withPrev": true
    }
   }
  },
@@ -126,21 +141,22 @@
   "guide": {
    "enabled": true,
    "intervalSec": 120,
-   "font": "gothic"
+   "font": "e233"
   },
   "nextStops": {
    "enabled": true,
    "delaySec": 5,
    "dwellSec": 30,
    "loop": false,
-   "font": "gothic",
+   "font": "e233",
    "color": "#37ff00"
   }
  },
  "messages": {
   "guide": [
    {
-    "text": "本日は筑駒にお越しくださりありがとうございます。"
+    "text": "本日は筑駒にお越しくださりありがとうございます。",
+    "color": "#ff9933"
    }
   ],
   "ended": "",
@@ -152,7 +168,7 @@
     "type": "",
     "dest": "",
     "text": "次は　新　宿　に停車致します。",
-    "color": "#37ff00"
+    "color": "#25cf07"
    }
   ]
  },
@@ -293,7 +309,8 @@
    "info": "22",
    "trainName": "湘南",
    "trainNameEn": "湘南（英）",
-   "infoEn": "22（英）"
+   "infoEn": "22（英）",
+   "gou": "22"
   },
   {
    "time": "07:44",
@@ -465,7 +482,8 @@
    "info": "24",
    "trainName": "湘南",
    "trainNameEn": "湘南（英）",
-   "infoEn": "24（英）"
+   "infoEn": "24（英）",
+   "gou": "24"
   },
   {
    "time": "08:32",
@@ -570,7 +588,8 @@
    "info": "26",
    "trainName": "湘南",
    "trainNameEn": "湘南（英）",
-   "infoEn": "26（英）"
+   "infoEn": "26（英）",
+   "gou": "26"
   },
   {
    "time": "08:59",
@@ -629,7 +648,8 @@
    "info": "2",
    "trainName": "成田エクスプレス",
    "trainNameEn": "成田エクスプレス（英）",
-   "infoEn": "2（英）"
+   "infoEn": "2（英）",
+   "gou": "2"
   },
   {
    "time": "09:17",
@@ -733,7 +753,8 @@
    "info": "4",
    "trainName": "成田エクスプレス",
    "trainNameEn": "成田エクスプレス（英）",
-   "infoEn": "4（英）"
+   "infoEn": "4（英）",
+   "gou": "4"
   },
   {
    "time": "09:43",
@@ -837,7 +858,8 @@
    "info": "6",
    "trainName": "成田エクスプレス",
    "trainNameEn": "成田エクスプレス（英）",
-   "infoEn": "6（英）"
+   "infoEn": "6（英）",
+   "gou": "6"
   },
   {
    "time": "10:19",
@@ -896,7 +918,8 @@
    "info": "8",
    "trainName": "成田エクスプレス",
    "trainNameEn": "成田エクスプレス（英）",
-   "infoEn": "8（英）"
+   "infoEn": "8（英）",
+   "gou": "8"
   },
   {
    "time": "10:38",
@@ -979,7 +1002,8 @@
    "info": "10",
    "trainName": "成田エクスプレス",
    "trainNameEn": "成田エクスプレス（英）",
-   "infoEn": "10（英）"
+   "infoEn": "10（英）",
+   "gou": "10"
   },
   {
    "time": "11:10",
@@ -1050,7 +1074,8 @@
    "info": "12",
    "trainName": "成田エクスプレス",
    "trainNameEn": "成田エクスプレス（英）",
-   "infoEn": "12（英）"
+   "infoEn": "12（英）",
+   "gou": "12"
   },
   {
    "time": "11:43",
@@ -1110,7 +1135,8 @@
    "info": "14",
    "trainName": "成田エクスプレス",
    "trainNameEn": "成田エクスプレス（英）",
-   "infoEn": "14（英）"
+   "infoEn": "14（英）",
+   "gou": "14"
   },
   {
    "time": "12:09",
@@ -1181,7 +1207,8 @@
    "info": "16",
    "trainName": "成田エクスプレス",
    "trainNameEn": "成田エクスプレス（英）",
-   "infoEn": "16（英）"
+   "infoEn": "16（英）",
+   "gou": "16"
   },
   {
    "time": "12:44",
@@ -1241,7 +1268,8 @@
    "info": "18",
    "trainName": "成田エクスプレス",
    "trainNameEn": "成田エクスプレス（英）",
-   "infoEn": "18（英）"
+   "infoEn": "18（英）",
+   "gou": "18"
   },
   {
    "time": "13:09",
@@ -1312,7 +1340,8 @@
    "info": "20",
    "trainName": "成田エクスプレス",
    "trainNameEn": "成田エクスプレス（英）",
-   "infoEn": "20（英）"
+   "infoEn": "20（英）",
+   "gou": "20"
   },
   {
    "time": "13:43",
@@ -1372,7 +1401,8 @@
    "info": "22",
    "trainName": "成田エクスプレス",
    "trainNameEn": "成田エクスプレス（英）",
-   "infoEn": "22（英）"
+   "infoEn": "22（英）",
+   "gou": "22"
   },
   {
    "time": "14:09",
@@ -1443,7 +1473,8 @@
    "info": "24",
    "trainName": "成田エクスプレス",
    "trainNameEn": "成田エクスプレス（英）",
-   "infoEn": "24（英）"
+   "infoEn": "24（英）",
+   "gou": "24"
   },
   {
    "time": "14:42",
@@ -1503,7 +1534,8 @@
    "info": "26",
    "trainName": "成田エクスプレス",
    "trainNameEn": "成田エクスプレス（英）",
-   "infoEn": "26（英）"
+   "infoEn": "26（英）",
+   "gou": "26"
   },
   {
    "time": "15:10",
@@ -1574,7 +1606,8 @@
    "info": "28",
    "trainName": "成田エクスプレス",
    "trainNameEn": "成田エクスプレス（英）",
-   "infoEn": "28（英）"
+   "infoEn": "28（英）",
+   "gou": "28"
   },
   {
    "time": "15:42",
@@ -1634,7 +1667,8 @@
    "info": "30",
    "trainName": "成田エクスプレス",
    "trainNameEn": "成田エクスプレス（英）",
-   "infoEn": "30（英）"
+   "infoEn": "30（英）",
+   "gou": "30"
   },
   {
    "time": "16:10",
@@ -1705,7 +1739,8 @@
    "info": "32",
    "trainName": "成田エクスプレス",
    "trainNameEn": "成田エクスプレス（英）",
-   "infoEn": "32（英）"
+   "infoEn": "32（英）",
+   "gou": "32"
   },
   {
    "time": "16:40",
@@ -1787,7 +1822,8 @@
    "info": "34",
    "trainName": "成田エクスプレス",
    "trainNameEn": "成田エクスプレス（英）",
-   "infoEn": "34（英）"
+   "infoEn": "34（英）",
+   "gou": "34"
   },
   {
    "time": "17:14",
@@ -1869,7 +1905,8 @@
    "info": "36",
    "trainName": "成田エクスプレス",
    "trainNameEn": "成田エクスプレス（英）",
-   "infoEn": "36（英）"
+   "infoEn": "36（英）",
+   "gou": "36"
   },
   {
    "time": "17:41",
@@ -1962,7 +1999,8 @@
    "info": "38",
    "trainName": "成田エクスプレス",
    "trainNameEn": "成田エクスプレス（英）",
-   "infoEn": "38（英）"
+   "infoEn": "38（英）",
+   "gou": "38"
   },
   {
    "time": "18:12",
@@ -2055,7 +2093,8 @@
    "info": "40",
    "trainName": "成田エクスプレス",
    "trainNameEn": "成田エクスプレス（英）",
-   "infoEn": "40（英）"
+   "infoEn": "40（英）",
+   "gou": "40"
   },
   {
    "time": "18:44",
@@ -2217,7 +2256,8 @@
    "info": "42",
    "trainName": "成田エクスプレス",
    "trainNameEn": "成田エクスプレス（英）",
-   "infoEn": "42（英）"
+   "infoEn": "42（英）",
+   "gou": "42"
   },
   {
    "time": "19:42",
@@ -2310,7 +2350,8 @@
    "info": "44",
    "trainName": "成田エクスプレス",
    "trainNameEn": "成田エクスプレス（英）",
-   "infoEn": "44（英）"
+   "infoEn": "44（英）",
+   "gou": "44"
   },
   {
    "time": "20:12",
@@ -2392,7 +2433,8 @@
    "info": "46",
    "trainName": "成田エクスプレス",
    "trainNameEn": "成田エクスプレス（英）",
-   "infoEn": "46（英）"
+   "infoEn": "46（英）",
+   "gou": "46"
   },
   {
    "time": "20:39",
@@ -2496,7 +2538,8 @@
    "info": "48",
    "trainName": "成田エクスプレス",
    "trainNameEn": "成田エクスプレス（英）",
-   "infoEn": "48（英）"
+   "infoEn": "48（英）",
+   "gou": "48"
   },
   {
    "time": "21:17",
@@ -2634,7 +2677,8 @@
    "info": "50",
    "trainName": "成田エクスプレス",
    "trainNameEn": "成田エクスプレス（英）",
-   "infoEn": "50（英）"
+   "infoEn": "50（英）",
+   "gou": "50"
   },
   {
    "time": "22:08",
@@ -2761,7 +2805,8 @@
    "info": "52",
    "trainName": "成田エクスプレス",
    "trainNameEn": "成田エクスプレス（英）",
-   "infoEn": "52（英）"
+   "infoEn": "52（英）",
+   "gou": "52"
   },
   {
    "time": "23:10",
