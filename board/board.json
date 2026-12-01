@@ -23,7 +23,13 @@
    "name": "渋谷駅　3番線（平日）",
    "description": "埼京線・湘南新宿ライン・成田エクスプレス",
    "dir": "shibuya3",
-   "icon": "icon1.png",
+   "icon":[
+          "icon1.png",
+          "icon2.png",
+          "icon3.png",
+          "icon4.png",
+          "icon5.png
+   ], 
    "config": "config.json",
    "led": "led.json"
   }
