@@ -28,7 +28,7 @@
           "icon2.png",
           "icon3.png",
           "icon4.png",
-          "icon5.png
+          "icon5.png"
    ], 
    "config": "config.json",
    "led": "led.json"
